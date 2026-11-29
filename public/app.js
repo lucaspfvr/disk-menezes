@@ -59,6 +59,7 @@ const statusIcons = {new:'inbox',packing:'box',ready:'packed',route:'truck',comp
 const orderChannels = ['Telefone','WhatsApp','Balcão'];
 const channelName = channel => channel==='Ligação'?'Telefone':channel;
 const payments = ['Pix','Dinheiro','Cartão de débito','Cartão de crédito','Fiado'];
+const deliveryDriver = 'Felipe';
 const modes=[['complete','Completa'],['attendant','Atendente'],['driver','Entregador']];
 const sections = [
   ['board','Visão geral','grid'],['delivery','Entregas','truck'],['stock','Produtos e estoque','box'],
@@ -318,10 +319,11 @@ function lane(title,status,orders,driver=false){
 function rowOrder(o){
   const destinationLabel=destination(o);
   const name=o.name||destinationLabel;
-  const payment=o.payment+' · '+(o.paid?'recebido':'a receber');
+  const paymentState=o.status==='cancelled'?'':o.paid?'<span>Recebido</span>':
+    '<span class="pill history-unpaid">'+icon('clock')+' A receber</span>';
   return '<article class="listrow"><div><p title="'+esc(name)+'"><span class="order-code">'+code(o)+'</span> <strong>'+esc(name)+'</strong></p><p class="small" title="'+esc(destinationLabel)+'">'+esc(destinationLabel)+'</p>'+pendingBottlesBadge(o)+'</div>'+
     '<div><p>'+statusBadge(o.status)+'</p><p class="small">'+fullDate(o.at)+' · '+esc(channelName(o.channel))+'</p></div>'+
-    '<div><strong>'+money(orderTotal(o))+'</strong><p class="small" title="'+esc(payment)+'">'+esc(payment)+'</p></div>'+
+    '<div><strong>'+money(orderTotal(o))+'</strong><div class="small history-payment">'+paymentState+'<span>'+esc(o.payment)+'</span></div></div>'+
     '<div class="actions">'+btn('Detalhes','detail','','','data-id="'+esc(o.id)+'"')+editButton(o)+'</div></article>';
 }
 // Os filtros do celular usam os mesmos pedidos das colunas do computador.
@@ -977,10 +979,8 @@ async function advance(o){
   if(!transition) return;
   const [name,to]=transition;
   if(to==='route'){
-    trackedForm('Despachar '+code(o),'Identifique quem fará a entrega.',
-      '<label class="field">Entregador ou veículo<input name="driver" required maxlength="40" list="drivers" value="'+esc(o.driver)+'" placeholder="Ex.: Moto 1"></label>'+
-      '<datalist id="drivers">'+options(db.drivers)+'</datalist>'+
-      '<p class="small" style="margin-top:8px">'+esc(destination(o))+'</p>','dispatch',o.id,'Confirmar saída');
+    trackedForm('Despachar '+code(o),destination(o),
+      '<p>Confirmar que o pedido saiu para entrega?</p>','dispatch',o.id,'Confirmar saída');
   }else if(to==='completed'){
     const payment='<section class="delivery-payment span2"><div class="row spread"><h3>Pagamento</h3><strong>'+money(orderTotal(o))+
       ' · '+esc(o.payment)+'</strong></div>'+
@@ -1005,9 +1005,7 @@ async function doTracked(formName,values){
     switch(formName){
       case 'dispatch': {
         if(o.status!=='ready'||o.kind==='retirada') throw Error('O pedido precisa estar pronto para entrega.');
-        const input=values.driver.trim();
-        if(!input) throw Error('Informe um entregador.');
-        const driver=data.drivers.find(name=>norm(name)===norm(input))||input;
+        const driver=data.drivers.find(name=>norm(name)===norm(deliveryDriver))||deliveryDriver;
         if(!data.drivers.includes(driver)) data.drivers.push(driver);
         o.driver=driver; o.status='route'; log(o,'Saiu para entrega com '+driver);
         break;
