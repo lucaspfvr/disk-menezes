@@ -18,6 +18,10 @@ const paths = {
   pin:'<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0z"/><circle cx="12" cy="10" r="2"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
   wallet:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18m-8 5h4"/>',
+  eye:'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/>',
+  eyeOff:'<path d="m3 3 18 18M10 6.2a12 12 0 0 1 2-.2c6.5 0 10 6 10 6a15 15 0 0 1-3.2 3.5M6.2 7.9A15 15 0 0 0 2 12s3.5 6 10 6a11 11 0 0 0 4-.7"/>',
+  chevronUp:'<path d="m6 15 6-6 6 6"/>',
+  chevronDown:'<path d="m6 9 6 6 6-6"/>',
   check:'<path d="m5 12 4 4L19 6"/>',
   inbox:'<path d="M4 12 7 5h10l3 7v7H4zM4 12h5l1 3h4l1-3h5"/><path d="M12 7v5m-2-2 2 2 2-2"/>',
   packed:'<path d="M4 8h16v12H4zM4 8l2-4h12l2 4m-11 6 2 2 4-4"/>',
@@ -114,6 +118,8 @@ let db=load();
 let page='board', mode='complete', query='', filter='all', reportDate=dateKey(), historyDate='', analyticsPeriod='week';
 let edit=null, dialogState=null, noticeTimer;
 let mobileStage='new';
+let overviewCollapsed=read('overview-collapsed')==='1';
+let salesVisible=false;
 let serverVersion=null, serverReady=!hosted, refreshSequence=0, writing=false;
 function storageStatus(message=''){
   $('storage-banner').textContent=message;
@@ -122,6 +128,7 @@ function storageStatus(message=''){
 function signInAgain(){
   serverReady=false;
   serverVersion=null;
+  salesVisible=false;
   if($('modal').open)$('modal').close();
   db=load();
   $('print').replaceChildren();
@@ -280,31 +287,39 @@ function cardItems(items){
   return '<div class="card-items">'+list(first)+(remaining.length?'<details><summary>Ver mais '+remaining.length+
     (remaining.length===1?' produto':' produtos')+'</summary>'+list(remaining)+'</details>':'')+'</div>';
 }
-function card(o,driverView=false){
+function pendingBottlesBadge(order){
+  const pending=order.bottles-order.returned;
+  if(pending<=0||order.status==='cancelled') return '';
+  const label=pending===1?'1 casco a recolher':pending+' cascos a recolher';
+  return '<span class="pill order-bottles">'+icon('bottle')+label+'</span>';
+}
+function card(o,driverView=false,showStatus=false){
   const channel=channelName(o.channel);
   const channelIcon=channel==='Telefone'?'phone':channel==='WhatsApp'?'chat':'box';
   const channelDetails=driverView?channel:channel+' · '+o.payment;
-  return '<article class="order stage-'+o.status+'"><div class="row spread"><span class="order-code">'+code(o)+'</span>'+statusBadge(o.status)+'</div>'+
+  const paymentState=driverView?'':pill(o.paid?'Pago':'A receber',o.paid?'green order-payment':'orange order-payment');
+  const flags=pendingBottlesBadge(o)+(o.driver?pill(o.driver,'blue'):'')+
+    (o.due?pill((isOverdue(o)?'Atrasado · ':'Até ')+time(o.due),isOverdue(o)?'red':''):'');
+  return '<article class="order stage-'+o.status+'"><div class="row spread order-topline"><span class="order-code">'+code(o)+'</span><small>'+time(o.at)+'</small></div>'+
     '<h3>'+esc(o.name||destination(o))+'</h3>'+
     '<div class="meta">'+icon(o.kind==='retirada'?'box':'pin')+'<span>'+esc(destination(o))+'</span></div>'+
     (o.reference?'<p class="small">'+esc(o.reference)+'</p>':'')+
     '<div class="meta">'+icon(channelIcon)+'<span>'+esc(channelDetails)+'</span></div>'+
     (driverView?'<p class="small"><strong>'+esc(o.payment)+'</strong> · '+(o.paid?'Recebido':'A receber')+(o.cash?' · Troco '+money(o.cash-orderTotal(o)):'')+'</p>':'')+
-    '<div class="row">'+(o.paid?pill('Pago','green'):'')+(o.driver?pill(o.driver,'blue'):'')+(o.bottles>o.returned?pill((o.bottles-o.returned)+' cascos','orange'):'')+
-    (o.due?pill((isOverdue(o)?'Atrasado · ':'Até ')+time(o.due),isOverdue(o)?'red':''):'')+'</div>'+
-    cardItems(o.items)+'<div class="foot"><div class="row spread"><strong>'+money(orderTotal(o))+'</strong><small>'+time(o.at)+'</small></div>'+
-    '<div class="actions" style="margin-top:7px">'+btn('Detalhes','detail','','','data-id="'+esc(o.id)+'"')+editButton(o)+actionButton(o)+'</div></div></article>';
+    (flags||showStatus?'<div class="row order-flags">'+(showStatus?statusBadge(o.status):'')+flags+'</div>':'')+
+    cardItems(o.items)+'<div class="foot"><div class="row spread order-total-line"><strong>'+money(orderTotal(o))+'</strong>'+paymentState+'</div>'+
+    '<div class="actions order-actions">'+btn('Detalhes','detail','','','data-id="'+esc(o.id)+'"')+editButton(o)+actionButton(o)+'</div></div></article>';
 }
 function lane(title,status,orders,driver=false){
   return '<section class="lane stage-'+status+'"><h3 class="lane-title"><span class="lane-label"><span class="lane-icon">'+icon(statusIcons[status])+
     '</span>'+title+'</span><span class="count">'+orders.length+'</span></h3><div class="lane-cards">'+
-    (orders.map(o=>card(o,driver)).join('')||'<div class="empty">Sem pedidos nesta etapa</div>')+'</div></section>';
+    (orders.map(o=>card(o,driver,o.status!==status)).join('')||'<div class="empty">Sem pedidos nesta etapa</div>')+'</div></section>';
 }
 function rowOrder(o){
   const destinationLabel=destination(o);
   const name=o.name||destinationLabel;
   const payment=o.payment+' · '+(o.paid?'recebido':'a receber');
-  return '<article class="listrow"><div><p title="'+esc(name)+'"><span class="order-code">'+code(o)+'</span> <strong>'+esc(name)+'</strong></p><p class="small" title="'+esc(destinationLabel)+'">'+esc(destinationLabel)+'</p></div>'+
+  return '<article class="listrow"><div><p title="'+esc(name)+'"><span class="order-code">'+code(o)+'</span> <strong>'+esc(name)+'</strong></p><p class="small" title="'+esc(destinationLabel)+'">'+esc(destinationLabel)+'</p>'+pendingBottlesBadge(o)+'</div>'+
     '<div><p>'+statusBadge(o.status)+'</p><p class="small">'+fullDate(o.at)+' · '+esc(channelName(o.channel))+'</p></div>'+
     '<div><strong>'+money(orderTotal(o))+'</strong><p class="small" title="'+esc(payment)+'">'+esc(payment)+'</p></div>'+
     '<div class="actions">'+btn('Detalhes','detail','','','data-id="'+esc(o.id)+'"')+editButton(o)+'</div></article>';
@@ -318,9 +333,44 @@ function mobileBoardControls(groups){
       '">'+icon(glyph)+'<span>'+label+'</span><span class="mobile-stage-count" aria-label="'+groups[status].length+' pedidos">'+groups[status].length+'</span></button>'
     ).join('')+'</nav>';
 }
+function overviewMetric(label,value,note,glyph,color='',extra=''){
+  return '<article class="overview-metric"><span class="tile '+color+'">'+icon(glyph)+'</span>'+
+    '<div class="overview-metric-content"><div class="overview-metric-text"><span>'+esc(label)+'</span>'+value+
+    '</div><small>'+esc(note)+'</small></div>'+extra+'</article>';
+}
+function salesValue(orders=todayOrders()){
+  if(!salesVisible)return '<strong><span aria-hidden="true">R$ ••••</span><span class="overview-sr-only">Valor oculto</span></strong>';
+  return '<strong>'+money(sum(orders.filter(o=>o.status!=='cancelled'),orderTotal))+'</strong>';
+}
+function salesEyeLabel(){
+  return salesVisible?'Ocultar valor das vendas':'Mostrar valor das vendas';
+}
+const todayOrders=()=>db.orders.filter(o=>dateKey(o.at)===dateKey());
+
+function overviewSummary(today,active){
+  const count=value=>'<strong>'+value+'</strong>';
+  const todaySales=today.filter(o=>o.status!=='cancelled');
+  const orderCount=todaySales.length;
+  const registered=orderCount===1?'1 pedido registrado':orderCount+' pedidos registrados';
+  const validOrders=db.orders.filter(o=>o.status!=='cancelled');
+  const pendingBottles=sum(validOrders,o=>o.bottles-o.returned);
+  const eyeLabel=salesEyeLabel();
+  const eye='<button type="button" class="btn overview-eye" data-act="toggle-sales" aria-label="'+eyeLabel+
+    '" title="'+eyeLabel+'" aria-controls="overview-sales-value">'+icon(salesVisible?'eyeOff':'eye')+'</button>';
+  const toggle=btn(overviewCollapsed?'Mostrar resumo':'Ocultar resumo','toggle-overview',overviewCollapsed?'chevronDown':'chevronUp','overview-toggle',
+    'id="overview-toggle" aria-controls="overview-metrics" aria-expanded="'+!overviewCollapsed+'"');
+  return '<section class="overview-summary" aria-label="Resumo da operação"><div class="overview-summary-bar"><span aria-hidden="true">Resumo da operação</span>'+toggle+'</div>'+
+    '<div id="overview-metrics" class="overview-metrics"'+(overviewCollapsed?' hidden':'')+'>'+
+    (mode==='complete'?overviewMetric('Vendas hoje','<span id="overview-sales-value" aria-live="polite">'+salesValue(today)+'</span>',registered,'wallet','green',eye):
+      overviewMetric('Pedidos de hoje',count(orderCount),'Pedidos registrados no dia','box','green'))+
+    overviewMetric('Pendentes',count(active.length),'Aguardando entrega/retirada','clock','red')+
+    overviewMetric('Cascos pendentes',count(pendingBottles),'Vasilhames para recolher','bottle','orange')+
+    (mode==='complete'?overviewMetric('Fiado / pendente',count(money(sum(validOrders.filter(o=>!o.paid),orderTotal))),'Pagamento em aberto','wallet','purple'):
+      overviewMetric('Concluídos hoje',count(today.filter(o=>o.status==='completed').length),'Entregas e retiradas','check','green'))+'</div></section>';
+}
 // A fila mostra pedidos abertos. Os finalizados continuam no histórico.
 function board(){
-  const today=db.orders.filter(o=>dateKey(o.at)===dateKey());
+  const today=todayOrders();
   const active=db.orders.filter(o=>!isDone(o)).sort((a,b)=>a.at-b.at);
   const visible=active.filter(o=>match(o) && (filter==='all'||channelName(o.channel)===filter));
   const recent=today.filter(o=>isDone(o)&&match(o)&&(filter==='all'||channelName(o.channel)===filter)).sort((a,b)=>b.at-a.at).slice(0,4);
@@ -332,13 +382,10 @@ function board(){
   };
   return pageTitle('Visão geral')+
     btn('Novo pedido','new','plus','primary overview-new')+
-    '<div class="metrics">'+metric('Pedidos de hoje',today.length,'','box')+
-    metric('Em andamento',active.length,active.filter(isOverdue).length+' com prazo vencido','clock','orange')+
-    metric('Em rota',active.filter(o=>o.status==='route').length,'Entregas despachadas','truck','blue')+
-    (mode==='complete'?metric('Recebido hoje',money(sum(today.filter(o=>o.paid&&o.status!=='cancelled'),orderTotal)),'Por data do pedido','wallet','green'):
-      metric('Concluídos hoje',today.filter(o=>o.status==='completed').length,'Entregas e retiradas','check','green'))+'</div>'+
-    '<section class="order-queue"><div class="sectionhead"><div><h2>Fila de pedidos</h2><p>Pedidos abertos, do recebimento à entrega</p></div><div class="toolbar">'+searchBox('Buscar pedido ou endereço')+
-    '<select id="filter" aria-label="Canal">'+options([['all','Filtrar por canal'],...orderChannels],filter)+'</select></div></div>'+mobileBoardControls(groups)+
+    overviewSummary(today,active)+
+    '<section class="order-queue"><div class="sectionhead"><div><h2>Fila de pedidos</h2><p>Pedidos abertos, do recebimento à entrega</p></div><div class="toolbar queue-filters">'+
+    searchBox('Buscar pedido ou endereço')+
+    '<select id="filter" aria-label="Filtrar por canal">'+options([['all','Canal'],...orderChannels],filter)+'</select></div></div>'+mobileBoardControls(groups)+
     '<div class="board" id="order-board" data-mobile-stage="'+mobileStage+'" tabindex="-1" aria-label="Pedidos por etapa">'+
     lane(labels.new,'new',groups.new)+lane(mobileLayout.matches?'Separação e retirada':labels.packing,'packing',groups.packing)+
     (mobileLayout.matches?'':lane(labels.ready,'ready',groups.ready))+
@@ -361,7 +408,8 @@ function history(){
     '<div class="toolbar" style="margin-bottom:12px">'+searchBox('Buscar no histórico')+
     '<select id="filter" aria-label="Situação">'+options([['all','Todas as situações'],['active','Em andamento'],...Object.entries(labels),['unpaid','A receber'],['bottles','Cascos pendentes']],filter)+'</select>'+
     '<input id="history-date" type="date" aria-label="Data do pedido" value="'+esc(historyDate)+'">'+btn('Exportar CSV','csv','download')+'</div><p class="small" style="margin-bottom:8px">'+orders.length+' pedido(s)</p><div class="list history-list">'+
-    (orders.map(rowOrder).join('')||'<p class="empty">Nenhum pedido encontrado.</p>')+'</div>';
+    (orders.length?'<div class="history-columns" aria-hidden="true"><span>Pedido e destino</span><span>Situação e data</span><span>Valor e pagamento</span><span>Ações</span></div>'+orders.map(rowOrder).join(''):
+      '<p class="empty">Nenhum pedido encontrado.</p>')+'</div>';
 }
 function stock(){
   const products=db.products.filter(p=>norm(p.name+' '+p.category).includes(norm(query))&&(filter==='all'||(filter==='low'?p.active&&p.stock<=p.min:!p.active))).sort(compareProductNames);
@@ -388,10 +436,10 @@ function reports(print=false){
   const skipKm=(db.skipMileage||[]).includes(reportDate);
   const km=skipKm?[]:db.mileage.filter(entry=>entry.date===reportDate);
   return (print?'<h1>Disk Menezes · Fechamento</h1><p>'+dayLabel(reportDate)+'</p>':pageTitle('Fechamento')+
-    '<div class="toolbar compact-controls"><label class="field">Data do movimento<input id="report-date" type="date" value="'+esc(reportDate)+'"></label>'+
+    '<div class="toolbar compact-controls report-controls"><label class="field">Data do movimento<input id="report-date" type="date" value="'+esc(reportDate)+'"></label>'+
     (closing?pill(closed?'Fechado às '+time(closing.at):'Reaberto às '+time(closing.at),closed?'green':'orange'):'')+
-    '<div class="actions">'+closureActions+btn('Copiar resumo','copy-closing','copy')+btn('Imprimir / PDF','report-print','print')+btn('Exportar CSV','csv','download')+'</div></div>')+
-    '<div class="metrics">'+metric('Vendas registradas',money(sum(t.valid,orderTotal)),t.valid.length+' pedido(s)','box')+
+    '<div class="actions report-exports">'+btn('Copiar resumo','copy-closing','copy')+btn('Imprimir / PDF','report-print','print')+btn('Exportar CSV','csv','download')+'</div>'+closureActions+'</div>')+
+    '<div class="metrics report-metrics">'+metric('Vendas registradas',money(sum(t.valid,orderTotal)),t.valid.length+' pedido(s)','box')+
     metric('Recebido',money(sum(t.paid,orderTotal)),t.paid.length+' pedido(s) pagos','wallet','green')+
     metric('A receber',money(sum(t.unpaid,orderTotal)),t.unpaid.length+' pedido(s) pendentes','clock','orange')+
     metric('Cancelados',t.cancelled,'Pedidos do dia','close','blue')+'</div>'+
@@ -457,7 +505,7 @@ const billingMethods=[
 ];
 const signedPercent=new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:1,signDisplay:'exceptZero'});
 function periodVariation(current,previous){
-  if(!previous) return current?'Sem base anterior':'0%';
+  if(!previous) return 'Sem base anterior';
   return signedPercent.format((current-previous)/previous);
 }
 function billingMetric(title,current,previous,tone,parts=[]){
@@ -616,6 +664,7 @@ function render(keepSearch=false){
 }
 function navigate(key){
   if(!allowed(key)) return;
+  if(key!==page)salesVisible=false;
   page=key;
   query='';
   filter='all';
@@ -625,6 +674,7 @@ function navigate(key){
   window.scrollTo(0,0);
 }
 function changeMode(next){
+  salesVisible=false;
   mode=next;
   page=next==='driver'?'delivery':'board';
   query=''; filter='all';
@@ -693,11 +743,11 @@ function editOrder(order=null){
     field('Telefone para contato','phone',source.phone,'tel','maxlength="24"')+
     field('Ponto de referência','reference',source.reference,'text','maxlength="280" placeholder="Ex.: portão azul, depois da ponte" data-delivery-extra','span2')+
     field('Entregar até','due',inputTime(source.due),'datetime-local','data-delivery-extra')+
-    field('Cascos a recolher','bottles',source.bottles||0,'number','min="'+(source.returned||0)+'" max="10000" step="1" required')+
     notesField('Observações','notes',source.notes,'maxlength="350"','span2')+'</div></details>';
   const identification='<section class="editor-section" id="order-identification" tabindex="-1" aria-label="Identificação"><div class="formgrid">'+
     kinds+field('Nome ou identificação','name',source.name,'text','maxlength="90" placeholder="Nome do cliente" autocomplete="off"','span2')+
-    destination+select('Canal','channel',orderChannels,channelName(source.channel),'','span2')+
+    destination+select('Canal','channel',orderChannels,channelName(source.channel))+
+    field(source.returned?'Cascos do pedido':'Cascos a recolher','bottles',source.bottles||0,'number','min="'+(source.returned||0)+'" max="10000" step="1" required')+
     '</div>'+optional+'</section>';
   const items='<div id="order-items-step" hidden><div class="editor-grid"><section id="cart-section" class="editor-section order-cart"><div class="row spread">'+
     '<h3 tabindex="-1" id="order-cart-title">Itens do pedido</h3><span id="order-cart-count" class="count" aria-live="polite">0</span></div>'+
@@ -932,8 +982,14 @@ async function advance(o){
       '<datalist id="drivers">'+options(db.drivers)+'</datalist>'+
       '<p class="small" style="margin-top:8px">'+esc(destination(o))+'</p>','dispatch',o.id,'Confirmar saída');
   }else if(to==='completed'){
-    trackedForm(name+' '+code(o),destination(o),'<div class="formgrid">'+
-      (o.paid?'<p class="span2">Pagamento já recebido.</p>':check('Recebi '+money(orderTotal(o))+' ('+o.payment+')','paid',false))+
+    const payment='<section class="delivery-payment span2"><div class="row spread"><h3>Pagamento</h3><strong>'+money(orderTotal(o))+
+      ' · '+esc(o.payment)+'</strong></div>'+
+      (o.paid?'<p class="delivery-paid">'+icon('check')+' Recebido</p>':
+        '<fieldset class="payment-status"><legend>Situação do pagamento</legend><div class="choices">'+
+        '<label><input type="radio" name="paid" value="pending" checked><span>'+icon('clock')+' A receber</span></label>'+
+        '<label><input type="radio" name="paid" value="on"><span>'+icon('check')+' Recebido</span></label></div></fieldset>'+
+        '<p class="small">Com “A receber”, o pagamento fica em aberto após a confirmação.</p>')+'</section>';
+    trackedForm(name+' '+code(o),destination(o),'<div class="formgrid">'+payment+
       (o.bottles>o.returned?field('Cascos recolhidos agora','bottles','0','number','min="0" max="'+(o.bottles-o.returned)+'" step="1" required'):'')+
       '</div>','complete',o.id,name);
   }else{
@@ -1108,6 +1164,20 @@ async function action(button){
       $('order-board').scrollIntoView({block:'nearest'});
       break;
     case 'open-history':navigate('history');break;
+    case 'toggle-overview':
+      overviewCollapsed=!overviewCollapsed;
+      salesVisible=false;
+      try{localStorage.setItem(prefix+'overview-collapsed',overviewCollapsed?'1':'0')}catch{}
+      render();
+      $('overview-toggle').focus({preventScroll:true});
+      break;
+    case 'toggle-sales':
+      salesVisible=!salesVisible;
+      $('overview-sales-value').innerHTML=salesValue();
+      button.innerHTML=icon(salesVisible?'eyeOff':'eye');
+      button.title=salesEyeLabel();
+      button.setAttribute('aria-label',button.title);
+      break;
     case 'new':
       if(!serverReady)throw Error('Aguarde a conexão com os dados para abrir um pedido.');
       if(latestClosures().some(c=>c.date===dateKey()&&c.state!=='open'))throw Error('O dia está fechado. Use Fechamento e escolha Reabrir dia.');
@@ -1192,6 +1262,7 @@ async function action(button){
     }
     case 'environment':
       if(writing)throw Error('Aguarde a gravação em andamento.');
+      salesVisible=false;
       environment=environment==='demo'?'real':'demo';
       try{localStorage.setItem(prefix+'environment',environment)}catch{}
       db=load();navigate('board');await refreshRemote({bootstrap:true});toast(environment==='demo'?'Demonstração aberta.':'Operação real aberta.');break;
