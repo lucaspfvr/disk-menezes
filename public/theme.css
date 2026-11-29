@@ -284,6 +284,20 @@
 .delivery-payment .payment-status { grid-column: auto; }
 .delivery-paid { color: var(--green); font-weight: 700; }
 .history-columns { display: none; }
+.history-payment {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 7px;
+  margin-top: 3px;
+}
+.history-payment .history-unpaid {
+  background: var(--orange-tint);
+  border: 1px solid color-mix(in srgb, var(--orange) 45%, var(--line));
+  color: var(--orange);
+  font-weight: 800;
+  white-space: nowrap;
+}
 .report-controls .report-exports { margin-inline-end: auto; }
 .report-metrics .metric:has(.tile.green) strong { color: var(--green); }
 .report-metrics .metric:has(.tile.orange) strong { color: var(--orange); }
