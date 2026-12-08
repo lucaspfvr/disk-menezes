@@ -117,3 +117,21 @@ Conferi tudo com 77 testes automáticos em Chrome sem janela (todos passaram, se
 - Modo servidor (`/api/state`, login e sessão): o código é o mesmo da v0.4.x, mas testei a nova interface só com os dados do navegador.
 - Impressão e cópia para a área de transferência: o código é o mesmo, falta conferir o resultado no papel.
 - Restaurar um backup escolhendo o arquivo: a validação passou com a base atual.
+
+## Ajustes da v0.6.0
+
+Depois de usar a v0.5.0, mudei estes pontos de propósito:
+
+| Antes (v0.5.0) | Agora (v0.6.0) | Motivo |
+|---|---|---|
+| Pedidos em cards neutros, 3 por linha | Lista em linhas: etapa, número e hora, nome, destino, Pago/A receber, canal, cascos, total e a ação da etapa | Cabe quase o dobro de pedidos na tela |
+| Até 3 itens em todo card, com "Ver mais" | Itens à vista só em Novo e Em separação; nas outras etapas, um botão "N itens" abre itens e detalhes juntos | Os itens importam na hora de separar |
+| Entregador, prazo e troco sempre no card | "Atrasado" aparece só quando o prazo passa; troco só no modo Entregador | Linha mais limpa |
+| Logo e nome pequenos no menu lateral, data repetida no título da Visão geral | Barra superior com logo e nome maiores e a data uma vez só, à direita | A marca aparecia tímida e a data se repetia |
+| Título, descrição e filtros de Pedidos em três faixas | Título, busca, canal e Novo pedido numa linha só | A lista começa mais alto |
+| Cadastro de entregadores em Configurações e filtro por entregador | Removidos; o despacho segue registrando o Felipe por baixo, sem mostrar | Quem entrega é sempre o Felipe |
+| Etapa "Concluído" | "Entregue" ou "Retirado" em Pedidos e no Histórico | Fica claro como o pedido terminou |
+| Fechamento: entregas por entregador | Fechamento: total de entregues e de retirados no balcão | Mesmo motivo do entregador |
+| CSV com coluna Entregador e movimentação "Saiu para entrega com Felipe" | Sem a coluna; a movimentação diz só "Saiu para entrega" | Mesmo motivo do entregador |
+
+O modo de trabalho "Entregador" continua: ele é o modo do celular de quem entrega, não um cadastro. A quilometragem do Fechamento continua pedindo o veículo.

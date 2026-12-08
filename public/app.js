@@ -136,7 +136,7 @@ function load(which=environment){
 }
 let db=load();
 let page='board', mode='complete', query='', filter='all', reportDate=dateKey(), historyDate='', analyticsPeriod='week';
-let stageFilter='all', channelFilter='all', driverFilter='all';
+let stageFilter='all', channelFilter='all';
 let edit=null, dialogState=null, noticeTimer, movedTimer, justMoved=null;
 const openDetails={};
 let overviewCollapsed=read('overview-collapsed')==='1';
@@ -274,12 +274,15 @@ function pageHead(title,lead='',actions=''){
 function metric(label,value,note,glyph,color=''){
   return '<article class="metric"><div class="metric-top"><span class="tile '+color+'">'+icon(glyph)+'</span>'+esc(label)+'</div><strong>'+esc(value)+'</strong>'+(note?'<small>'+esc(note)+'</small>':'')+'</article>';
 }
-function stageBadge(status){return '<span class="bd st-'+status+'"><span class="dot"></span>'+esc(stageNames[status])+'</span>'}
+function stageBadge(status,order){
+  const label=status==='completed'&&order?(order.kind==='retirada'?'Retirado':'Entregue'):stageNames[status];
+  return '<span class="bd st-'+status+'"><span class="dot"></span>'+esc(label)+'</span>';
+}
 function orderTotal(o){return sum(o.items,i=>i.price*i.qty)+o.fee}
 function destination(o){return o.kind==='retirada'?'Retirada no balcão':o.address}
 function isOverdue(o){return o.due && !isDone(o) && new Date(o.due).getTime()<Date.now()}
 function match(o){
-  return norm([code(o),o.name,o.address,o.reference,o.phone,o.driver,channelName(o.channel),o.payment,...o.items.map(i=>i.name)].join(' ')).includes(norm(query));
+  return norm([code(o),o.name,o.address,o.reference,o.phone,channelName(o.channel),o.payment,...o.items.map(i=>i.name)].join(' ')).includes(norm(query));
 }
 function actionFor(o){
   if(o.status==='new') return ['Separar','packing'];
@@ -297,15 +300,6 @@ function canEditOrder(order){
 }
 function editButton(order,style='g s'){
   return canEditOrder(order)?btn('Editar','edit','edit',style,'data-id="'+esc(order.id)+'" aria-label="Editar pedido '+code(order)+'"'):'';
-}
-// Mostro até três produtos no card e deixo os demais expansíveis.
-function cardItems(items){
-  const first=items.slice(0,3), remaining=items.slice(3);
-  const list=rows=>'<ul class="items" aria-label="Itens do pedido">'+rows.map(item=>
-    '<li><b>'+esc(item.qty)+'×</b><span>'+esc(item.name)+'</span></li>').join('')+'</ul>';
-  if(!items.length)return '';
-  return list(first)+(remaining.length?'<details><summary>Ver mais '+remaining.length+(remaining.length===1?' produto':' produtos')+'</summary>'+
-    list(remaining).replace('class="items"','class="items" style="border:0;margin:0;padding:0"')+'</details>':'');
 }
 function pendingBottlesBadge(order){
   const pending=order.bottles-order.returned;
@@ -351,7 +345,7 @@ function board(){
     '<button type="button" class="lnk" data-act="navigate" data-id="orders">Ver pedidos</button>';
   const toggle=btn(overviewCollapsed?'Mostrar resumo':'Ocultar resumo','toggle-overview',overviewCollapsed?'chevronDown':'chevronUp','g s',
     'id="overview-toggle" aria-controls="overview-metrics" aria-expanded="'+!overviewCollapsed+'"');
-  return pageHead(cap(longDate(Date.now())),lead,toggle)+overviewSummary(today,active)+
+  return pageHead('Visão geral',lead,toggle).replace('class="ph"','class="ph ph-line"')+overviewSummary(today,active)+
     (closed?'<div class="banner">'+icon('lock')+'<span>O dia está fechado. '+(allowed('reports')?'Para registrar pedidos, <button type="button" class="lnk" data-act="navigate" data-id="reports">reabra o dia em Fechamento</button>.':'Peça a reabertura do dia em Fechamento para registrar pedidos.')+'</span></div>':'')+
     orderForm(draft,'draft',closed);
 }
@@ -573,7 +567,6 @@ function ordersScope(){
   if(driverView) scope=scope.filter(o=>o.kind!=='retirada'&&(o.status==='ready'||o.status==='route'));
   else scope=scope.filter(o=>!isDone(o)||dateKey(o.at)===dateKey());
   if(channelFilter!=='all') scope=scope.filter(o=>channelName(o.channel)===channelFilter);
-  if(driverFilter!=='all') scope=scope.filter(o=>o.driver===driverFilter);
   return scope;
 }
 function ordersPage(){
@@ -588,36 +581,42 @@ function ordersPage(){
   list.sort(driverView?(a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.at-b.at:newestFirst?(a,b)=>b.at-a.at:(a,b)=>a.at-b.at);
   const chip=(id,label,count,dot='')=>'<button type="button" class="chip'+(dot?' st-'+dot:'')+'" data-act="stage" data-id="'+id+'" aria-pressed="'+(stageFilter===id)+'">'+
     (dot?'<span class="dot"></span>':'')+label+'<span class="cnt">'+count+'</span></button>';
-  const lead=driverView?'Entregas prontas para sair e em rota, pelo prazo de entrega.':
-    stageFilter==='all'?'Pedidos em aberto e os finalizados hoje, do mais recente ao mais antigo.':'Fila desta etapa, do pedido mais antigo ao mais novo.';
-  return pageHead('Pedidos',lead,driverView?'':btn('Novo pedido','new','plus','p'))+
-    '<div class="toolbar">'+searchBox('Buscar pedido, cliente ou endereço')+
-    '<label class="fl"><span>Canal</span><select id="f-channel">'+options([['all','Todos os canais'],...orderChannels],channelFilter)+'</select></label>'+
-    '<label class="fl"><span>Entregador</span><select id="f-driver">'+options([['all','Todos os entregadores'],['','Sem responsável'],...db.drivers],driverFilter)+'</select></label></div>'+
-    '<div class="chips" role="group" aria-label="Filtrar por etapa">'+chip('all','Todos',scope.length)+
+  const lead=driverView?'Pelo prazo de entrega':stageFilter==='all'?'Mais recentes primeiro':'Mais antigos primeiro';
+  return '<header class="ph ph-row"><h1>Pedidos</h1><div class="toolbar">'+searchBox('Buscar pedido, cliente ou endereço')+
+    '<select id="f-channel" aria-label="Canal">'+options([['all','Todos os canais'],...orderChannels],channelFilter)+'</select></div>'+
+    (driverView?'':'<div class="ph-a">'+btn('Novo pedido','new','plus','p')+'</div>')+'</header>'+
+    '<div class="chips" role="group" aria-label="Filtrar por etapa · '+lead+'" title="'+lead+'">'+chip('all','Todos',scope.length)+
     (driverView?'':chip('open','Em aberto',scope.filter(o=>!isDone(o)).length))+
     stages.map(s=>chip(s,stageNames[s],scope.filter(o=>o.status===s).length,s)).join('')+'</div>'+
-    (list.length?'<div class="og">'+list.map(orderCard).join('')+'</div>':'<p class="empty">Nenhum pedido encontrado com estes filtros.</p>')+
+    (list.length?'<div class="ol">'+list.map(orderRow).join('')+'</div>':'<p class="empty">Nenhum pedido encontrado com estes filtros.</p>')+
     (allowed('history')?'<p class="foot-note">Pedidos finalizados em outros dias ficam no <button type="button" class="lnk" data-act="navigate" data-id="history">Histórico</button>.</p>':'');
 }
-function orderCard(o){
-  const open=!!openDetails[o.id];
+// Lista em linhas: uma linha por pedido. Em Novo e Em separação os itens ficam à vista para quem separa;
+// nas demais etapas um botão só abre itens e detalhes juntos.
+const itemsVisible=o=>o.status==='new'||o.status==='packing';
+function orderRow(o){
+  const open=!!openDetails[o.id], name=o.name||destination(o), n=o.items.length;
   const tags=[
-    o.paid?pill('Pago','green'):pill('A receber','orange'),
+    o.status==='cancelled'?'':o.paid?pill('Pago','green'):pill('A receber','orange'),
     '<span class="pill">'+icon(channelIcon(o.channel))+esc(channelName(o.channel))+' · '+esc(o.payment)+'</span>',
-    o.driver?'<span class="pill blue">'+icon('truck')+esc(o.driver)+'</span>':'',
     pendingBottlesBadge(o),
-    o.cash&&o.status!=='cancelled'?pill('Troco '+money(o.cash-orderTotal(o))):''
+    isOverdue(o)?pill('Atrasado · '+time(o.due),'red'):'',
+    mode==='driver'&&o.cash&&o.status!=='cancelled'?pill('Troco '+money(o.cash-orderTotal(o))):''
   ].join('');
-  const due=o.due?pill((isOverdue(o)?'Atrasado · ':'Até ')+time(o.due),isOverdue(o)?'red':''):'';
-  return '<article class="oc st-'+o.status+(justMoved===o.id?' moved':'')+'" id="oc-'+esc(o.id)+'" tabindex="-1" aria-labelledby="oc-t-'+esc(o.id)+'">'+
-    '<header class="oc-h">'+stageBadge(o.status)+'<span class="oc-n">'+code(o)+'</span><span class="sm num">'+time(o.at)+'</span>'+due+
-    '<strong class="oc-v num">'+money(orderTotal(o))+'</strong></header>'+
-    '<div class="oc-b"><h3 class="oc-t" id="oc-t-'+esc(o.id)+'">'+esc(o.name||destination(o))+'</h3>'+
-    '<p class="oc-d">'+icon(o.kind==='retirada'?'store':'pin')+'<span>'+esc(destination(o))+'</span></p>'+
-    (o.reference?'<p class="sm oc-r">'+esc(o.reference)+'</p>':'')+cardItems(o.items)+'<div class="tags">'+tags+'</div></div>'+
-    '<footer class="oc-f">'+btn('Detalhes','details',open?'chevronUp':'chevronDown','g s','data-id="'+esc(o.id)+'" aria-expanded="'+open+'" aria-controls="det-'+esc(o.id)+'"')+
-    editButton(o)+actionButton(o)+'</footer>'+(open?detailBlock(o):'')+'</article>';
+  const toggleLabel=itemsVisible(o)||!n?'Detalhes':n+(n===1?' item':' itens');
+  const toggle=btn(toggleLabel,'details',open?'chevronUp':'chevronDown','g s or-tg',
+    'data-id="'+esc(o.id)+'" aria-expanded="'+open+'" aria-controls="det-'+esc(o.id)+'" aria-label="'+(open?'Fechar':'Abrir')+' itens e detalhes do pedido '+code(o)+'"');
+  const edit=canEditOrder(o)?'<button type="button" class="ib b" data-act="edit" data-id="'+esc(o.id)+'" aria-label="Editar pedido '+code(o)+'" title="Editar">'+icon('edit')+'</button>':'<span class="or-sp" aria-hidden="true"></span>';
+  const advance=actionButton(o,'k s or-go')||'<span class="or-sp or-sp-go" aria-hidden="true"></span>';
+  const items=itemsVisible(o)&&n?'<p class="or-i">'+o.items.map(i=>'<span><b class="num">'+esc(i.qty)+'×</b> '+esc(i.name)+'</span>').join('')+'</p>':'';
+  return '<article class="or st-'+o.status+(justMoved===o.id?' moved':'')+'" id="oc-'+esc(o.id)+'" tabindex="-1" aria-labelledby="oc-t-'+esc(o.id)+'"><div class="or-r">'+
+    '<div class="or-s">'+stageBadge(o.status,o)+'<span class="sm num"><span class="oc-n">'+code(o)+'</span> · '+time(o.at)+'</span></div>'+
+    '<div class="or-w"><h3 class="or-t ell" id="oc-t-'+esc(o.id)+'" title="'+esc(name)+'">'+esc(name)+'</h3>'+
+    '<p class="sm or-a ell" title="'+esc(destination(o))+'">'+icon(o.kind==='retirada'?'store':'pin')+esc(destination(o))+'</p></div>'+
+    '<div class="or-m">'+tags+'</div>'+
+    '<strong class="or-v num">'+money(orderTotal(o))+'</strong>'+
+    '<div class="or-x">'+toggle+edit+advance+'</div>'+items+'</div>'+
+    (open?detailBlock(o):'')+'</article>';
 }
 function detailBlock(o,withAdvance=false){
   const destinationLink=o.kind==='retirada'?'':cleanLink(o.map)||('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.address+' Biquinhas MG'));
@@ -651,7 +650,7 @@ function focusOrder(id){
 function markMoved(id){
   justMoved=id;
   clearTimeout(movedTimer);
-  movedTimer=setTimeout(()=>{justMoved=null;document.querySelector('.oc.moved')?.classList.remove('moved')},1600);
+  movedTimer=setTimeout(()=>{justMoved=null;document.querySelector('.or.moved')?.classList.remove('moved')},1600);
 }
 
 /* ---------- Histórico ---------- */
@@ -674,7 +673,7 @@ function historyRow(o){
   const paymentState=o.status==='cancelled'?'':o.paid?'<span>Recebido</span>':'<span class="pill orange">'+icon('clock')+'A receber</span>';
   return '<article class="hr st-'+o.status+'" id="hr-'+esc(o.id)+'" tabindex="-1"><div class="hr-r">'+
     '<div><p class="ell" title="'+esc(name)+'"><span class="oc-n">'+code(o)+'</span> <strong>'+esc(name)+'</strong></p><p class="sm ell" title="'+esc(destination(o))+'">'+esc(destination(o))+'</p>'+pendingBottlesBadge(o)+'</div>'+
-    '<div>'+stageBadge(o.status)+'<p class="sm">'+fullDate(o.at)+' · '+esc(channelName(o.channel))+'</p></div>'+
+    '<div>'+stageBadge(o.status,o)+'<p class="sm">'+fullDate(o.at)+' · '+esc(channelName(o.channel))+'</p></div>'+
     '<div><p class="num strong">'+money(orderTotal(o))+'</p><div class="sm history-payment">'+paymentState+'<span>'+esc(o.payment)+'</span></div></div>'+
     '<div class="actions">'+btn('Detalhes','details',open?'chevronUp':'chevronDown','g s','data-id="'+esc(o.id)+'" aria-expanded="'+open+'" aria-controls="det-'+esc(o.id)+'"')+editButton(o)+'</div></div>'+
     (open?detailBlock(o,true):'')+'</article>';
@@ -718,7 +717,7 @@ function reports(print=false){
   const products=new Map();
   for(const order of t.valid) for(const item of order.items) products.set(item.name,(products.get(item.name)||0)+item.qty);
   const paymentsRows=payments.map(method=>[method,sum(t.paid.filter(o=>o.payment===method),orderTotal),sum(t.unpaid.filter(o=>o.payment===method),orderTotal)]);
-  const byDriver=db.drivers.map(driver=>[driver,t.valid.filter(o=>o.driver===driver&&o.status==='completed').length]);
+  const doneDeliveries=t.valid.filter(o=>o.status==='completed'&&o.kind!=='retirada').length, donePickups=t.valid.filter(o=>o.status==='completed'&&o.kind==='retirada').length;
   const skipKm=(db.skipMileage||[]).includes(reportDate);
   const km=skipKm?[]:db.mileage.filter(entry=>entry.date===reportDate);
   return (print?'<h1>Disk Menezes · Fechamento</h1><p>'+dayLabel(reportDate)+'</p>':
@@ -734,7 +733,7 @@ function reports(print=false){
       '<div class="itemline"><span><strong>'+esc(method)+'</strong><br><small>A receber '+money(unpaid)+'</small></span><strong class="num">'+money(paid)+'</strong></div>').join('')+'</section>'+
     '<section class="panel"><h2>Itens vendidos</h2>'+([...products].sort((a,b)=>b[1]-a[1]).map(([name,qty])=>'<div class="itemline"><span>'+esc(name)+'</span><strong class="num">'+qty+'</strong></div>').join('')||'<p class="sm">Sem itens nesta data.</p>')+'</section>'+
     '<section class="panel"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">Entregas e quilometragem</h2>'+(print?'':'<div class="actions">'+(skipKm?'':btn('Registrar km','mileage','plus','s'))+btn(skipKm?'Ativar km':'Pular km','toggle-km','','g s')+'</div>')+'</div>'+
-    (byDriver.map(([name,count])=>'<div class="itemline"><span>'+esc(name)+'</span><strong>'+count+' concluída(s)</strong></div>').join('')||'<p class="sm">Nenhum entregador cadastrado.</p>')+
+    '<div class="itemline"><span>Entregues</span><strong class="num">'+doneDeliveries+'</strong></div><div class="itemline"><span>Retirados no balcão</span><strong class="num">'+donePickups+'</strong></div>'+
     (skipKm?'<p class="sm">Quilometragem dispensada neste dia.</p>':'')+km.map(entry=>'<div class="itemline"><span>'+esc(entry.vehicle)+'<br><small>'+entry.start+' → '+entry.end+' km</small></span><strong>'+Number((entry.end-entry.start).toFixed(2))+' km</strong></div>').join('')+'</section>'+
     '<section class="panel"><h2>Taxas e retornáveis</h2><div class="itemline"><span>Taxas de entrega</span><strong class="num">'+money(sum(t.valid,o=>o.fee))+'</strong></div>'+
     '<div class="itemline"><span>Cascos pendentes neste movimento</span><strong>'+sum(t.valid,o=>o.bottles-o.returned)+'</strong></div></section></div>'+(print?'':closingHistory());
@@ -891,9 +890,7 @@ function settings(){
     '<div class="settings-grid">'+modePanel+look+'<section class="panel"><h2>Ambiente</h2><p class="sm">'+(environment==='demo'?
     'Você está testando com pedidos fictícios. A operação real começa com uma base separada.':'Você está na operação real. Os dados podem ser exportados em backup.')+'</p>'+
     btn(environment==='demo'?'Abrir operação real':'Abrir demonstração','environment','','p')+'</section>'+
-    '<section class="panel"><h2>Entregadores</h2><p class="sm">Use nomes ou identificações como Moto 1.</p>'+
-    (db.drivers.map(name=>'<div class="itemline"><span>'+esc(name)+'</span>'+btn('Remover','driver-remove','','s r','data-id="'+esc(name)+'"')+'</div>').join(''))+
-    '<div class="actions" style="margin-top:10px">'+btn('Adicionar entregador','driver-add','plus')+'</div></section>'+
+
     '<section class="panel"><h2>Taxas sugeridas</h2><p class="sm">A taxa pode ser ajustada em cada pedido.</p><form data-form="fees" class="formgrid">'+
     field('Taxa padrão de entrega (R$)','entrega',deliveryFeeDefault()/100,'number','min="0" step="0.01" required')+
     '<div class="span2"><button class="b p">Salvar taxas</button></div></form></section>'+
@@ -975,7 +972,7 @@ function navigate(key){
   query='';
   filter='all';
   historyDate='';
-  stageFilter='all';channelFilter='all';driverFilter='all';
+  stageFilter='all';channelFilter='all';
   render();
   $('main').focus({preventScroll:true});
   window.scrollTo(0,0);
@@ -984,7 +981,7 @@ function changeMode(next){
   salesVisible=false;
   mode=next;
   page=next==='driver'?'orders':'board';
-  query='';filter='all';stageFilter='all';channelFilter='all';driverFilter='all';
+  query='';filter='all';stageFilter='all';channelFilter='all';
   render();
   window.scrollTo(0,0);
   toast('Modo '+modes.find(m=>m[0]===next)[1]+' ativo.');
@@ -992,7 +989,7 @@ function changeMode(next){
 function updateHeaderDate(){
   const now=new Date();
   $('header-date').dateTime=dateKey(now);
-  $('header-date').textContent=cap(new Intl.DateTimeFormat('pt-BR',{timeZone:zone,weekday:'short',day:'numeric',month:'long'}).format(now).replace('.',''));
+  $('header-date').textContent=cap(new Intl.DateTimeFormat('pt-BR',{timeZone:zone,weekday:'long',day:'numeric',month:'long'}).format(now));
   $('header-demo').hidden=environment!=='demo';
 }
 function applyTheme(){
@@ -1106,7 +1103,7 @@ async function doTracked(formName,values){
         if(o.status!=='ready'||o.kind==='retirada') throw Error('O pedido precisa estar pronto para entrega.');
         const driver=data.drivers.find(name=>norm(name)===norm(deliveryDriver))||deliveryDriver;
         if(!data.drivers.includes(driver)) data.drivers.push(driver);
-        o.driver=driver; o.status='route'; log(o,'Saiu para entrega com '+driver);
+        o.driver=driver; o.status='route'; log(o,'Saiu para entrega');
         break;
       }
       case 'complete': {
@@ -1162,9 +1159,6 @@ function productDialog(id){
     check('Embalagem retornável','bottle',p.bottle)+check('Disponível para venda','active',p.active)+'</div>';
   openModal(id?'Editar produto':'Novo produto','',content,btn('Voltar','dismiss')+formButton('Salvar produto'),'product');
 }
-function driverUsed(data,name){
-  return data.orders.some(o=>o.driver===name&&!isDone(o));
-}
 function download(name, content, type){
   const url=URL.createObjectURL(new Blob([content],{type}));
   const link=document.createElement('a');
@@ -1178,9 +1172,9 @@ function csvReport(){
     if(/^[\s]*[=+\-@]/.test(text)||/^[\t\r\n]/.test(text)) text="'"+text;
     return '"'+text.replace(/"/g,'""')+'"';
   };
-  const rows=[['Pedido','Data','Canal','Identificação','Destino','Referência','Entrega','Itens','Total','Taxa','Pagamento','Recebido','Entregador','Situação','Cascos pendentes'],
+  const rows=[['Pedido','Data','Canal','Identificação','Destino','Referência','Entrega','Itens','Total','Taxa','Pagamento','Recebido','Situação','Cascos pendentes'],
     ...orders.map(o=>[code(o),fullDate(o.at),channelName(o.channel),o.name,destination(o),o.reference,kindLabels[o.kind],
-      o.items.map(i=>i.qty+'x '+i.name).join(' | '),money(orderTotal(o)),money(o.fee),o.payment,o.paid?'Sim':'Não',o.driver,
+      o.items.map(i=>i.qty+'x '+i.name).join(' | '),money(orderTotal(o)),money(o.fee),o.payment,o.paid?'Sim':'Não',
       labels[o.status],o.bottles-o.returned])];
   download('disk-menezes-'+(page==='reports'?reportDate:'historico')+'.csv','﻿'+rows.map(row=>row.map(safeCell).join(';')).join('\r\n'),'text/csv;charset=utf-8');
 }
@@ -1336,14 +1330,6 @@ async function action(button){
       openModal('Ajustar estoque',p.name,field('Quantidade disponível','quantity',p.stock,'number','min="0" max="1000000" step="1" required'),
         btn('Voltar','dismiss')+formButton('Salvar estoque'),'stock');break;
     }
-    case 'driver-add':
-      openModal('Adicionar entregador','Use o nome ou a identificação da moto.',field('Nome ou identificação','name','','text','maxlength="40" required'),
-        btn('Voltar','dismiss')+formButton('Adicionar'),'driver');break;
-    case 'driver-remove':
-      if(driverUsed(db,id)) throw Error('Há pedidos em andamento com este entregador.');
-      dialogState={id};
-      openModal('Remover entregador',id,'<p>Os pedidos anteriores mantêm o nome registrado.</p>',
-        btn('Voltar','dismiss')+formButton('Remover entregador'),'driver-remove');break;
     case 'toggle-km':
       await mutate(data=>{
         const skipped=data.skipMileage||[];
@@ -1401,16 +1387,6 @@ async function submitForm(form){
     }
     case 'stock':
       await mutate(data=>{data.products.find(p=>p.id===dialogState.id).stock=Number(values.quantity);});finish('Estoque atualizado.');break;
-    case 'driver': {
-      const driver=values.name.trim();
-      if(!driver||db.drivers.some(row=>norm(row)===norm(driver)))throw Error('Informe um nome novo para o entregador.');
-      await mutate(data=>data.drivers.push(driver));finish('Entregador adicionado.');break;
-    }
-    case 'driver-remove':
-      await mutate(data=>{
-        if(driverUsed(data,dialogState.id))throw Error('Há pedidos em andamento com este entregador.');
-        data.drivers=data.drivers.filter(driver=>driver!==dialogState.id);
-      });finish('Entregador removido.');break;
     case 'mileage': {
       const entry={date:reportDate,vehicle:values.vehicle.trim(),start:Number(values.start),end:Number(values.end)};
       if(!entry.vehicle||entry.end<entry.start)throw Error('Informe o veículo. O km final precisa ser maior ou igual ao inicial.');
@@ -1525,7 +1501,6 @@ document.addEventListener('change',event=>{
   if(el.id==='rail-pick'){railPref=el.checked;savePref('rail',railPref?'1':'0');applyRail();return;}
   if(el.id==='filter'){filter=el.value;render();$('filter')?.focus();}
   if(el.id==='f-channel'){channelFilter=el.value;render();$('f-channel')?.focus();}
-  if(el.id==='f-driver'){driverFilter=el.value;render();$('f-driver')?.focus();}
   if(el.id==='history-date'){historyDate=el.value;render();$('history-date')?.focus();}
   if(el.form?.dataset.form==='mileage'&&el.name==='vehicle'){
     const prior=db.mileage.filter(row=>row.date<=reportDate&&norm(row.vehicle)===norm(el.value)).sort((a,b)=>b.date.localeCompare(a.date))[0];
