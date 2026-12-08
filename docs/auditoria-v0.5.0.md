@@ -135,3 +135,12 @@ Depois de usar a v0.5.0, mudei estes pontos de propósito:
 | CSV com coluna Entregador e movimentação "Saiu para entrega com Felipe" | Sem a coluna; a movimentação diz só "Saiu para entrega" | Mesmo motivo do entregador |
 
 O modo de trabalho "Entregador" continua: ele é o modo do celular de quem entrega, não um cadastro. A quilometragem do Fechamento continua pedindo o veículo.
+
+## Ajustes da v0.6.1
+
+| Antes | Agora | Motivo |
+|---|---|---|
+| "A receber" e "Recebido" em tons fracos | "Recebido" escolhido em verde cheio; "A receber" em laranja claro com contorno; "Marcar recebido" em verde | Eu não percebia qual estava marcado |
+| Botão "Abrir mapa" nos detalhes do pedido | Removido; "Ligar" continua | Numa cidade pequena o mapa não faz falta |
+| "Menezes" em laranja escuro no menu claro | Sempre no laranja da logo | O tom escuro parecia marrom |
+

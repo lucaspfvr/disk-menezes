@@ -542,10 +542,6 @@ function editOrder(order){
   refreshForm('edit');
   formRoot('edit').elements.name.focus();
 }
-const cleanLink = value => {
-  if(!value) return '';
-  try{const url=new URL(value);return ['http:','https:'].includes(url.protocol)?url.href:''}catch{return ''}
-};
 function adjustInventory(data,before,after){
   const ids=new Set([...before,...after].map(i=>i.productId).filter(Boolean));
   for(const id of ids){
@@ -619,7 +615,6 @@ function orderRow(o){
     (open?detailBlock(o):'')+'</article>';
 }
 function detailBlock(o,withAdvance=false){
-  const destinationLink=o.kind==='retirada'?'':cleanLink(o.map)||('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.address+' Biquinhas MG'));
   const digits=o.phone.replace(/\D/g,'');
   const tel=digits.length>=10?'<a class="b s" href="tel:+'+(digits.length<=11?'55':'')+digits+'">'+icon('phone')+'Ligar</a>':'';
   const cancel=!isDone(o)&&mode!=='driver'?btn('Cancelar pedido','cancel','','s r','data-id="'+esc(o.id)+'"'):'';
@@ -628,10 +623,10 @@ function detailBlock(o,withAdvance=false){
     '<section><h4>Destino</h4><p class="textbreak"><strong>'+esc(destination(o))+'</strong></p>'+
     (o.reference?'<p class="textbreak">'+esc(o.reference)+'</p>':'')+(o.phone?'<p class="sm">'+esc(o.phone)+'</p>':'')+
     (o.due?'<p class="sm">Entregar até '+fullDate(o.due)+'</p>':'')+
-    (destinationLink||tel?'<div class="actions">'+(destinationLink?'<a class="b s" target="_blank" rel="noopener noreferrer" href="'+esc(destinationLink)+'">'+icon('pin')+'Abrir mapa</a>':'')+tel+'</div>':'')+'</section>'+
+    (tel?'<div class="actions">'+tel+'</div>':'')+'</section>'+
     '<section><h4>Pagamento</h4><p>'+esc(o.payment)+' · '+(o.paid?'recebido':'a receber')+(o.cash?' · Troco '+money(o.cash-orderTotal(o)):'')+'</p>'+
     '<p class="sm">Entrega '+money(o.fee)+' · Total '+money(orderTotal(o))+'</p>'+
-    (o.status!=='cancelled'&&!o.paid?'<div class="actions">'+btn('Marcar recebido','paid','check','s','data-id="'+esc(o.id)+'"')+'</div>':'')+'</section>'+
+    (o.status!=='cancelled'&&!o.paid?'<div class="actions">'+btn('Marcar recebido','paid','check','s okb','data-id="'+esc(o.id)+'"')+'</div>':'')+'</section>'+
     '<section><h4>Itens</h4>'+o.items.map(i=>'<div class="itemline"><span>'+i.qty+' × '+esc(i.name)+'</span><strong class="num">'+money(i.qty*i.price)+'</strong></div>').join('')+
     (o.notes?'<p class="sm textbreak" style="margin-top:6px">'+esc(o.notes)+'</p>':'')+'</section>'+
     '<section><h4>Cascos retornáveis</h4><p>'+o.returned+' de '+o.bottles+' recolhido(s)</p>'+
