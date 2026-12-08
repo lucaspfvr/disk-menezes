@@ -10,14 +10,19 @@ Este repositório registra a evolução de um **protótipo**. O painel para PC �
 - **v0.2.0** · Aprimorei o fluxo de pedidos e a leitura da fila. Os cards passaram a mostrar produtos e quantidades, e os canais e a ordem do catálogo ficaram mais fáceis de usar.
 - **v0.3.0** · Adaptei a navegação para celular. A fila mostra uma etapa por vez e a engrenagem reúne os modos de trabalho e as ferramentas.
 - **v0.4.0** · Adicionei login por e-mail, recuperação de senha e uma base compartilhada para acessar pelo computador e celular.
+- **v0.5.0** · Redesenhei o painel inteiro com a cor laranja da logo, preto e tons de osso. Troquei o cabeçalho por um menu lateral, que pode ser claro ou escuro e recolhido só com os ícones. O novo pedido agora fica na própria Visão geral, com o cliente à esquerda e os produtos à direita, e o total e o botão de salvar sempre à vista. "Entregas" virou "Pedidos" e mostra todos os pedidos do dia em cards neutros, em que a cor da etapa aparece só numa bolinha. Quando avanço uma etapa, o card fica no mesmo lugar. Os detalhes abrem dentro do card, a edição abre em janela e o modo de trabalho foi para Configurações. Também refiz Histórico, Produtos e estoque, Fechamento, Gráficos e a tela de entrada no mesmo padrão, e o painel se ajusta do celular ao monitor grande.
 
 ## Teste de quatro colunas
 
-Testei uma quarta coluna na branch `experiment/fila-quatro-colunas`. Mantive três colunas na versão principal, com os itens dos pedidos visíveis nos cards.
+Testei uma quarta coluna na branch `experiment/fila-quatro-colunas`. Mantive três colunas até a v0.4.0. Na v0.5.0, troquei as colunas pela página Pedidos, com filtros por etapa.
+
+## Auditoria da v0.5.0
+
+Antes de publicar o redesenho, comparei cada função da v0.4.x com a nova versão para não perder nenhuma regra. Deixei o resultado em [`docs/auditoria-v0.5.0.md`](docs/auditoria-v0.5.0.md).
 
 ## Como testar
 
-Para experimentar o layout sem configurar serviços, volte à versão `v0.3.0` e abra `public/index.html` no navegador.
+Para experimentar o layout sem configurar serviços, abra `public/index.html` direto no navegador. Aberto do disco, o painel guarda os dados no próprio navegador e começa com pedidos de demonstração.
 
 Esta versão roda com Cloudflare Workers, D1 e Supabase. Para hospedar sua própria cópia, preencha o ID do **seu banco de teste** no `wrangler.toml`, aplique as migrações em `migrations/` e configure os secrets `SUPABASE_URL`, `SUPABASE_KEY` e `DISK_ALLOWED_EMAILS` no Worker. O último contém os e-mails autorizados, separados por vírgula.
 
