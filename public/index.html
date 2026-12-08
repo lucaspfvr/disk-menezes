@@ -15,13 +15,13 @@
   --danger:#b3261e;--danger-soft:#fbe9e7;--ok:#1f7a4d;--ok-soft:#e5f2ea;--paid-solid:#1f7a4d;--paid-on:#ffffff;--due-solid:#c2410c;--due-on:#ffffff;--warn:#8f5200;--warn-soft:#fdf0d9;--info:#2557b8;--info-soft:#e8eefb;
   --s-new:#1f9d55;--s-packing:#e0731a;--s-ready:#0f9488;--s-route:#2f6fdf;--s-completed:#68747c;--s-cancelled:#c62828;
   --focus:#0c0a08;--shadow:0 1px 2px #0c0a080f;--pop:0 18px 48px #0c0a082e;--backdrop:#1a19199c;
-  --side-strong:#ffffff;--band:#1a1919;--sw:244px;color-scheme:light;
+  --side-strong:#ffffff;--band:#1a1919;--tk-bg:#ffffff;--tk-line:#e5e7eb;--tk-ink:#0c0a08;--tk-mute:#6d6c6b;--tk-hover:#efedea;--tk-acc:#e58a00;--sw:244px;color-scheme:light;
 }
 [data-theme=dark]{
   --ink:#f4f2f0;--bg:#121111;--surface:#1b1a1a;--raised:#222120;--line:#302e2d;--ctl:#64615f;--muted:#a9a7a5;--hover:#292827;--acc-soft:#2f2711;
   --side:#0b0a09;--side-line:#262423;--side-hover:#1d1c1b;
   --danger:#f2958e;--danger-soft:#3b201e;--ok:#82d3a5;--ok-soft:#1b3326;--paid-solid:#4cc38a;--paid-on:#0c0a08;--due-solid:#fb923c;--due-on:#0c0a08;--warn:#f1b960;--warn-soft:#3a2c15;--info:#93b5f6;--info-soft:#1c2943;
-  --band:#0b0a09;--s-completed:#8a969e;--focus:#FBC014;--shadow:0 0 #0000;--pop:0 18px 48px #000000a0;--backdrop:#000000b0;color-scheme:dark;
+  --band:#0b0a09;--tk-bg:#0b0a09;--tk-line:#3a3938;--tk-ink:#ffffff;--tk-mute:#b5b3b1;--tk-hover:#2c2b2a;--tk-acc:#FBC014;--s-completed:#8a969e;--focus:#FBC014;--shadow:0 0 #0000;--pop:0 18px 48px #000000a0;--backdrop:#000000b0;color-scheme:dark;
 }
 /* Menu claro: o menu lateral usa as cores da página (no tema escuro, os tons escuros da página). */
 html[data-menu=light]{--side:var(--surface);--side-ink:var(--ink);--side-mute:var(--muted);--side-line:var(--line);--side-hover:var(--hover);--side-strong:var(--ink)}
@@ -184,15 +184,15 @@ main{min-width:0;outline:0}
 .chip[aria-pressed=true] .cnt{background:color-mix(in srgb,var(--bg) 20%,transparent);color:inherit}
 
 /* ---------- Resumo da operação ---------- */
-.tkr{background:var(--band);border:1px solid var(--band);border-radius:16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 18px;color:#fff}
+.tkr{background:var(--tk-bg);border:1px solid var(--tk-line);box-shadow:var(--shadow);border-radius:16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 18px;color:var(--tk-ink)}
 [data-theme=dark] .tkr{border-color:var(--line)}
-.tk{padding:12px 22px;border-left:1px solid #3a3938;min-width:0}
+.tk{padding:12px 22px;border-left:1px solid var(--tk-line);min-width:0}
 .tk:first-child{border-left:0}
-.tk-l{font-size:12.5px;color:#b5b3b1}
+.tk-l{font-size:12.5px;color:var(--tk-mute)}
 .tk-v{display:flex;align-items:center;gap:6px;font-size:clamp(20px,2vw,27px);font-weight:600;letter-spacing:-.02em;line-height:1.25;margin-top:4px;min-height:34px}
-.tk-v.acc{color:var(--acc)}
-.tk-n{font-size:12px;color:#a3a2a0;margin-top:2px}
-.tk .ib{width:34px;min-height:34px;color:#b5b3b1}.tk .ib:hover{background:#2c2b2a;color:#fff}
+.tk-v.acc{color:var(--tk-acc)}
+.tk-n{font-size:12px;color:var(--tk-mute);margin-top:2px}
+.tk .ib{width:34px;min-height:34px;color:var(--tk-mute)}.tk .ib:hover{background:var(--tk-hover);color:var(--tk-ink)}
 
 /* ---------- Formulário do pedido ---------- */
 .of{display:grid;gap:18px;align-items:start}
@@ -404,7 +404,7 @@ button.chart-bar:hover{filter:brightness(1.1)}
 @container page (max-width:900px){.report-grid,.settings-grid,.billing-grid{grid-template-columns:minmax(0,1fr)}}
 @container page (max-width:720px){
   .tkr,.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .tk:nth-child(3){border-left:0}.tk:nth-child(n+3){border-top:1px solid #3a3938}
+  .tk:nth-child(3){border-left:0}.tk:nth-child(n+3){border-top:1px solid var(--tk-line)}
   .payment-values{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @container page (max-width:520px){.ph-row .toolbar select{width:100%;flex:1 1 100%}.toolbar>.search{flex:1 1 100%;max-width:none}.toolbar>.fl{flex:1 1 40%}.toolbar>.actions{flex:1 1 100%;margin-left:0!important}.toolbar select,.toolbar input[type=date]{width:100%}.closure-line{grid-template-columns:1fr auto}.ph-a{width:100%}.ph-a .b{flex:1}}

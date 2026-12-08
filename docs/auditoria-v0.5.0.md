@@ -143,4 +143,4 @@ O modo de trabalho "Entregador" continua: ele é o modo do celular de quem entre
 | "A receber" e "Recebido" em tons fracos | "Recebido" escolhido em verde cheio; "A receber" em laranja claro com contorno; "Marcar recebido" em verde | Eu não percebia qual estava marcado |
 | Botão "Abrir mapa" nos detalhes do pedido | Removido; "Ligar" continua | Numa cidade pequena o mapa não faz falta |
 | "Menezes" em laranja escuro no menu claro | Sempre no laranja da logo | O tom escuro parecia marrom |
-
+| Resumo da Visão geral em faixa preta também no tema claro | Resumo claro no tema claro; escuro só no tema escuro | A faixa preta cansava a vista |
